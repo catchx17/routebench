@@ -1,0 +1,15 @@
+[package]
+name = "routebench"
+version = "2.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["accesskit", "default_fonts", "glow", "persistence", "system_fonts", "wayland", "x11"] }
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"

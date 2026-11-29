@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN" data-type="software" data-radius="soft" data-buttons="solid" data-motion="on">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8ff">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="description" content="比较不同地区的单连接和多连接下载速度，测量延迟并查看公网出口 IP。">
+  <meta property="og:title" content="Routebench 网络工具">
+  <meta property="og:description" content="线路测速、延迟检测和公网 IP 查询。">
+  <meta property="og:type" content="website">
+  <title>Routebench · 网络测速</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="skip-link" href="#top">跳到工具</a>
+      <a class="brand" href="#speed"><img src="/icon.svg" alt="" width="32" height="32">Routebench</a>
+      <nav class="tool-nav" aria-label="网络工具">
+        <a href="#speed" data-tool="speed" aria-current="page">线路测速</a>
+        <a href="#latency" data-tool="latency">延迟检测</a>
+        <a href="#ip" data-tool="ip">IP 出口</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="top" tabindex="-1">
+    <section class="hero" id="speed" data-view="speed" data-enter>
+      <div class="page-heading">
+        <h1>线路测速</h1>
+        <p>比较不同地区的下载速度，支持单连接和多连接测试。</p>
+      </div>
+      <div class="app-frame workspace">
+        <section class="panel settings" aria-labelledby="settings-title">
+          <h2 id="settings-title">测试设置</h2>
+          <form id="settings-form">
+            <fieldset id="configuration">
+              <legend class="sr-only">下载测试参数</legend>
+              <fieldset class="mode-set">
+                <legend>测速模式</legend>
+                <div class="modes">
+                  <label><input type="radio" name="mode" value="compare" checked><span>对比</span></label>
+                  <label><input type="radio" name="mode" value="single"><span>单连接</span></label>
+                  <label><input type="radio" name="mode" value="multi"><span>多连接</span></label>
+                </div>
+              </fieldset>
+              <label class="field" for="streams"><span>多连接数</span>
+                <select id="streams"><option>2</option><option selected>4</option><option>8</option></select>
+              </label>
+              <label class="field" for="seconds"><span>每轮最长时长</span>
+                <select id="seconds"><option value="3">3 秒</option><option value="5" selected>5 秒</option><option value="10">10 秒</option></select>
+              </label>
+              <label class="field" for="cap"><span>每轮下载上限</span>
+                <select id="cap"><option value="8">8 MiB</option><option value="32" selected>32 MiB</option><option value="128">128 MiB</option></select>
+              </label>
+            </fieldset>
+            <div class="run-controls">
+              <p id="budget" class="budget"></p>
+              <button class="primary" id="start" type="submit" disabled>开始测速 <span aria-hidden="true">→</span></button>
+              <button class="secondary" id="stop" type="button" hidden>停止测速</button>
+              <p id="notice" class="status" role="status"></p>
+            </div>
+          </form>
+        </section>
+        <section class="panel chart-panel" aria-labelledby="chart-title">
+          <div class="chart-heading">
+            <div><h2 id="chart-title">下载表现</h2><p id="chart-caption">测速后可点击测点，查看各自的曲线。</p></div>
+            <span id="chart-source" class="chart-source" hidden></span>
+          </div>
+          <dl class="readouts">
+            <div><dt><i class="dot dot-single"></i>单连接</dt><dd><output id="stat-single">—</output><small>Mbps</small></dd></div>
+            <div><dt><i class="dot dot-multi"></i>多连接</dt><dd><output id="stat-multi">—</output><small>Mbps</small></dd></div>
+            <div><dt>HTTP 响应</dt><dd><output id="stat-response">—</output><small>ms</small></dd></div>
+          </dl>
+          <canvas id="chart" role="img" aria-label="下载速率随时间变化的曲线图"></canvas>
+        </section>
+      </div>
+      <section class="panel sources" aria-labelledby="source-title">
+        <div class="section-heading">
+          <div class="section-label"><h2 id="source-title">测速节点</h2><span id="selection"></span></div>
+          <div class="section-actions">
+            <button class="secondary" id="add" type="button">添加来源</button>
+            <button class="secondary" id="export" type="button" disabled>导出 CSV</button>
+          </div>
+        </div>
+        <div class="table-scroll" tabindex="0" aria-label="测点与结果表格">
+          <table>
+            <thead><tr>
+              <th scope="col" class="control-col"><input id="select-all" type="checkbox" aria-label="选择所有测点"></th>
+              <th scope="col">来源</th><th scope="col">单连接 <small>Mbps</small></th>
+              <th scope="col">多连接 <small>Mbps</small></th>
+              <th scope="col" title="HTTP 首字节响应时间，单连接优先">HTTP 响应</th>
+            </tr></thead>
+            <tbody id="sources"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <section class="hero" id="latency" data-view="latency" data-enter hidden>
+      <div class="page-heading">
+        <h1>延迟检测</h1>
+        <p>从当前浏览器测量各地区的 HTTPS 响应时间。</p>
+      </div>
+      <div class="panel diagnostics-panel">
+        <div class="section-heading">
+          <div class="section-label section-label-stack">
+            <h2>各地区响应时间</h2>
+            <p id="latency-notice" class="status" role="status">每个节点请求 3 次，取中位数。</p>
+          </div>
+          <button type="button" class="primary" id="latency-start" disabled>开始检测 <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="table-scroll">
+          <table class="latency-table">
+            <thead><tr><th scope="col">测点</th><th scope="col">中位数</th><th scope="col">波动范围</th><th scope="col">响应次数</th></tr></thead>
+            <tbody id="latency-results"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="hero" id="ip" data-view="ip" data-enter hidden>
+      <div class="page-heading">
+        <h1>IP 出口</h1>
+        <p>查看当前浏览器访问外部服务时使用的公网地址。</p>
+      </div>
+      <div class="panel diagnostics-panel">
+        <div class="section-heading">
+          <div class="section-label section-label-stack">
+            <h2>公网地址</h2>
+            <p id="ip-notice" class="status" role="status">检测时会向外部探测服务发送请求。</p>
+          </div>
+          <button type="button" class="primary" id="ip-start">检测出口 <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="ip-results">
+          <div class="ip-row">
+            <div><h3>IPv4</h3><output id="ipv4-result">—</output></div>
+            <button type="button" class="secondary" data-copy-ip="ipv4" disabled>复制 IPv4</button>
+          </div>
+          <div class="ip-row">
+            <div><h3>IPv6</h3><output id="ipv6-result">—</output></div>
+            <button type="button" class="secondary" data-copy-ip="ipv6" disabled>复制 IPv6</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="source-dialog" aria-labelledby="add-title">
+    <form id="source-form">
+      <h2 id="add-title">添加下载来源</h2>
+      <label for="source-name">名称</label>
+      <input id="source-name" maxlength="40" required autofocus>
+      <label for="source-url">HTTP(S) 文件直链</label>
+      <input id="source-url" type="url" maxlength="2048" required>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" id="close-dialog">取消</button>
+        <button class="primary" type="submit">添加来源</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
